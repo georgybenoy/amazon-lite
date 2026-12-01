@@ -1,33 +1,46 @@
 /**
  * Cart Drawer Component — Calm Commerce
- * 
+ *
  * Slide-out panel from right side with:
- * - Cart item list with quantity controls
- * - Remove item
- * - Subtotal
+ * - Cart item list with quantity controls & remove item
+ * - Subtotal + Checkout confirmation flow (persists order to localStorage)
  * - Backdrop with blur
  * - Keyboard dismissal (Escape)
- * - Focus trap for accessibility
- * 
- * Listens to 'cart-updated' to re-render contents.
+ * - Full focus trap and focus restoration for accessibility
  */
 
-import { getCart, getCartTotal, updateQuantity, removeFromCart } from '../store/cart.js';
+import {
+  getCart,
+  getCartTotal,
+  updateQuantity,
+  removeFromCart,
+  clearCart
+} from '../store/cart.js';
+import { createOrder } from '../store/orders.js';
+import { showToast } from './Toast.js';
 
 let overlay = null;
 let drawer = null;
 let isOpen = false;
+let previousFocus = null;
+let lastOrder = null;
+
+function getFocusable(container) {
+  return Array.from(
+    container.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((el) => el.offsetParent !== null);
+}
 
 function ensureDrawerDOM() {
   if (overlay) return;
 
-  // Backdrop overlay
   overlay = document.createElement('div');
   overlay.className = 'cart-overlay';
   overlay.id = 'cart-overlay';
   overlay.addEventListener('click', closeCartDrawer);
 
-  // Drawer panel
   drawer = document.createElement('aside');
   drawer.className = 'cart-drawer';
   drawer.id = 'cart-drawer';
@@ -51,20 +64,59 @@ function ensureDrawerDOM() {
   document.body.appendChild(overlay);
   document.body.appendChild(drawer);
 
-  // Escape key
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen) closeCartDrawer();
+    if (!isOpen) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeCartDrawer();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusable = getFocusable(drawer);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
   });
 
-  // Live updates
   window.addEventListener('cart-updated', () => {
-    if (isOpen) renderCartContents();
+    if (isOpen && !lastOrder) renderCartContents();
   });
 }
 
 function renderCartContents() {
   const body = drawer.querySelector('#cart-body');
   const footer = drawer.querySelector('#cart-footer');
+
+  if (lastOrder) {
+    body.innerHTML = `
+      <div class="cart-empty" style="padding:var(--space-xl) var(--space-md)">
+        <span class="material-symbols-outlined" style="opacity:1; color:var(--color-primary-container)">check_circle</span>
+        <h3 class="text-h3 mb-xs" style="font-size:20px; color:var(--color-on-surface)">Order Confirmed</h3>
+        <p class="text-body-sm color-secondary mb-md">
+          Order <strong>${lastOrder.id}</strong> (${lastOrder.itemCount} item${lastOrder.itemCount === 1 ? '' : 's'}) for
+          <strong>$${lastOrder.total.toFixed(2)}</strong> is on its way with Climate Pledge carbon-neutral delivery.
+        </p>
+        <button class="btn btn-primary" id="continue-shopping-btn" style="border-radius:var(--radius-md)">
+          Continue Shopping
+        </button>
+      </div>
+    `;
+    footer.innerHTML = '';
+    body.querySelector('#continue-shopping-btn').addEventListener('click', () => {
+      lastOrder = null;
+      closeCartDrawer();
+    });
+    return;
+  }
+
   const items = getCart();
 
   if (items.length === 0) {
@@ -72,16 +124,24 @@ function renderCartContents() {
       <div class="cart-empty">
         <span class="material-symbols-outlined">shopping_cart</span>
         <p class="text-body-md" style="font-weight:500">Your cart is empty</p>
-        <p class="text-body-sm color-secondary" style="margin-top:var(--space-sm)">
-          Add some items to get started.
+        <p class="text-body-sm color-secondary" style="margin-top:var(--space-sm); margin-bottom:var(--space-lg)">
+          Add some curated essentials to get started.
         </p>
+        <button class="btn btn-secondary" id="browse-essentials-btn">Browse Essentials</button>
       </div>
     `;
     footer.innerHTML = '';
+    body.querySelector('#browse-essentials-btn').addEventListener('click', () => {
+      closeCartDrawer();
+      const target = document.getElementById('products-section');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     return;
   }
 
-  body.innerHTML = items.map(({ product, quantity }) => `
+  body.innerHTML = items
+    .map(
+      ({ product, quantity }) => `
     <div class="cart-item" data-id="${product.id}">
       <div class="cart-item-image">
         <img src="${product.image}" alt="${product.name}" loading="lazy" />
@@ -90,34 +150,44 @@ function renderCartContents() {
         <span class="cart-item-title">${product.name}</span>
         <span class="cart-item-price">$${(product.price * quantity).toFixed(2)}</span>
         <div class="cart-qty-controls">
-          <button class="cart-qty-btn" data-action="decrease" data-id="${product.id}" aria-label="Decrease quantity">−</button>
+          <button class="cart-qty-btn" data-action="decrease" data-id="${product.id}" aria-label="Decrease quantity of ${product.name}">−</button>
           <span class="text-body-sm" style="min-width:20px; text-align:center">${quantity}</span>
-          <button class="cart-qty-btn" data-action="increase" data-id="${product.id}" aria-label="Increase quantity">+</button>
+          <button class="cart-qty-btn" data-action="increase" data-id="${product.id}" aria-label="Increase quantity of ${product.name}">+</button>
         </div>
       </div>
       <button class="cart-item-remove" data-action="remove" data-id="${product.id}" aria-label="Remove ${product.name}">
         <span class="material-symbols-outlined">delete</span>
       </button>
     </div>
-  `).join('');
+  `
+    )
+    .join('');
 
   const total = getCartTotal();
   footer.innerHTML = `
+    <div class="flex justify-between items-center mb-xs">
+      <span class="text-body-sm color-secondary">Shipping</span>
+      <span class="text-body-sm" style="color:var(--color-primary); font-weight:500">Free Carbon-Neutral</span>
+    </div>
     <div class="flex justify-between items-center mb-md">
       <span class="text-body-md" style="font-weight:600">Subtotal</span>
       <span class="text-body-lg" style="font-weight:700">$${total.toFixed(2)}</span>
     </div>
-    <button class="btn btn-primary" style="width:100%; border-radius:var(--radius-md)">
-      Checkout
-    </button>
+    <div class="flex flex-col gap-sm">
+      <button class="btn btn-primary" id="cart-checkout-btn" style="width:100%; border-radius:var(--radius-md)">
+        Checkout
+      </button>
+      <button class="btn btn-ghost text-body-sm color-secondary" id="cart-clear-btn" style="width:100%">
+        Clear Cart
+      </button>
+    </div>
   `;
 
-  // Wire quantity buttons
-  body.querySelectorAll('[data-action]').forEach(btn => {
+  body.querySelectorAll('[data-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.id;
       const action = btn.dataset.action;
-      const item = items.find(i => i.product.id === id);
+      const item = items.find((i) => i.product.id === id);
       if (!item) return;
 
       if (action === 'increase') updateQuantity(id, item.quantity + 1);
@@ -125,14 +195,28 @@ function renderCartContents() {
       else if (action === 'remove') removeFromCart(id);
     });
   });
+
+  footer.querySelector('#cart-checkout-btn').addEventListener('click', () => {
+    const order = createOrder(items, total);
+    lastOrder = order;
+    clearCart();
+    renderCartContents();
+    showToast(`Order ${order.id} placed!`, 'success');
+  });
+
+  footer.querySelector('#cart-clear-btn').addEventListener('click', () => {
+    clearCart();
+    showToast('Cart cleared', 'info');
+  });
 }
 
 export function openCartDrawer() {
   ensureDrawerDOM();
+  previousFocus = document.activeElement;
+  lastOrder = null;
   renderCartContents();
   isOpen = true;
 
-  // Slight delay for CSS transition
   requestAnimationFrame(() => {
     overlay.classList.add('open');
     drawer.classList.add('open');
@@ -144,7 +228,11 @@ export function openCartDrawer() {
 export function closeCartDrawer() {
   if (!isOpen) return;
   isOpen = false;
+  lastOrder = null;
   overlay.classList.remove('open');
   drawer.classList.remove('open');
   document.body.style.overflow = '';
+  if (previousFocus && typeof previousFocus.focus === 'function') {
+    previousFocus.focus();
+  }
 }

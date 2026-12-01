@@ -30,7 +30,14 @@ export function navigate(path) {
  */
 function resolvePath() {
   const hash = window.location.hash.slice(1) || '/';
-  return hash;
+  return hash.split('?')[0] || '/';
+}
+
+/**
+ * Get the current resolved route path.
+ */
+export function getCurrentRoute() {
+  return currentRoute || resolvePath();
 }
 
 /**

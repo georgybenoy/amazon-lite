@@ -1,14 +1,12 @@
 /**
  * Feature Section Component — Calm Commerce
- * 
+ *
  * Bento-style grid highlighting sustainability, delivery, and
  * purchase protection features. Uses the brand's signature
  * muted orange tint for the hero card.
- * 
- * Note: This section uses its OWN IntersectionObserver instead of
- * the shared animate-on-scroll system, because it renders at the
- * bottom of the page and needs guaranteed visibility triggering.
  */
+
+import { openModal } from './Modal.js';
 
 export function renderFeatureSection() {
   const section = document.createElement('section');
@@ -26,7 +24,7 @@ export function renderFeatureSection() {
         <p class="color-secondary text-body-md mb-lg">
           Our Climate Pledge Friendly badge ensures you're making choices that support a healthier planet.
         </p>
-        <button class="btn btn-ghost" style="padding-left:0; gap:var(--space-sm)">
+        <button type="button" class="btn btn-ghost" id="commitment-btn" style="padding-left:0; gap:var(--space-sm)">
           <span style="font-weight:600">Our Commitment</span>
           <span class="material-symbols-outlined">arrow_forward</span>
         </button>
@@ -60,14 +58,40 @@ export function renderFeatureSection() {
 
   section.appendChild(grid);
 
-  // Self-contained IntersectionObserver for this section.
-  // This guarantees the cards become visible regardless of when
-  // the global initScrollAnimations() runs.
+  grid.querySelector('#commitment-btn').addEventListener('click', () => {
+    openModal({
+      title: 'Our Climate & Calm Commerce Pledge',
+      content: `
+        <div class="flex flex-col gap-md">
+          <p class="text-body-md color-secondary">
+            Every product marked with our <strong>Eco / Climate Pledge</strong> badge meets strict standards for durability, minimal recyclable packaging, and reduced lifecycle emissions.
+          </p>
+          <div class="order-card" style="margin-bottom:0">
+            <p style="font-weight:600; margin-bottom:4px">1. Minimal Packaging</p>
+            <p class="text-body-sm color-secondary">Plastic-free mailers and right-sized cartons reduce shipping volume by up to 34%.</p>
+          </div>
+          <div class="order-card" style="margin-bottom:0">
+            <p style="font-weight:600; margin-bottom:4px">2. Consolidated Delivery</p>
+            <p class="text-body-sm color-secondary">Carbon-neutral local routing prioritizes fewer, fuller trips over impulse split-shipments.</p>
+          </div>
+          <div class="order-card" style="margin-bottom:0">
+            <p style="font-weight:600; margin-bottom:4px">3. Built to Last</p>
+            <p class="text-body-sm color-secondary">Curated catalogs eliminate redundant clones so you buy once and buy well.</p>
+          </div>
+        </div>
+      `
+    });
+  });
+
   requestAnimationFrame(() => {
     const cards = grid.querySelectorAll('.feature-animate');
+    if (typeof IntersectionObserver === 'undefined') {
+      cards.forEach((el) => el.classList.add('visible'));
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach(entry => {
+        entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add('visible');
             observer.unobserve(entry.target);
@@ -76,7 +100,7 @@ export function renderFeatureSection() {
       },
       { threshold: 0.05, rootMargin: '0px 0px -20px 0px' }
     );
-    cards.forEach(el => observer.observe(el));
+    cards.forEach((el) => observer.observe(el));
   });
 
   return section;

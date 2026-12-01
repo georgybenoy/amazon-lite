@@ -7,8 +7,14 @@
  */
 
 export function initScrollAnimations(root = document) {
-  const elements = root.querySelectorAll('.animate-on-scroll');
+  const elements = root.querySelectorAll('.animate-on-scroll:not(.visible)');
   if (!elements.length) return;
+
+  // Fallback for environments without IntersectionObserver
+  if (typeof IntersectionObserver === 'undefined') {
+    elements.forEach(el => el.classList.add('visible'));
+    return;
+  }
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -20,8 +26,8 @@ export function initScrollAnimations(root = document) {
       });
     },
     {
-      threshold: 0.1,
-      rootMargin: '0px 0px -40px 0px'
+      threshold: 0.05,
+      rootMargin: '0px 0px -20px 0px'
     }
   );
 

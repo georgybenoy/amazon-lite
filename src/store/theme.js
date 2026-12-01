@@ -28,9 +28,13 @@ export function isDark() {
 }
 
 function applyTheme(theme) {
-  if (theme === 'dark') {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
+  const isDarkTheme = theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDarkTheme);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', isDarkTheme ? '#121212' : '#f8f9fa');
   }
+
+  window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme } }));
 }

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <defs>
+    <linearGradient id="bgLamp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8f9fa"/>
+      <stop offset="100%" stop-color="#e7e8e9"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="42%">
+      <stop offset="0%" stop-color="#ffdcbd" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#ff9900" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ff9900" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ceramic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d9dadb"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="500" fill="url(#bgLamp)"/>
+  <circle cx="200" cy="215" r="150" fill="url(#glow)"/>
+  <ellipse cx="200" cy="402" rx="85" ry="14" fill="#000000" opacity="0.1"/>
+  <path d="M150 388 C150 315, 165 270, 200 270 C235 270, 250 315, 250 388 Z" fill="url(#ceramic)" stroke="#d1d5db" stroke-width="2"/>
+  <rect x="192" y="235" width="16" height="40" rx="4" fill="#8a5100"/>
+  <path d="M110 245 C110 155, 150 125, 200 125 C250 125, 290 155, 290 245 Z" fill="#fff7ed" stroke="#dbc2ad" stroke-width="2"/>
+  <ellipse cx="200" cy="245" rx="90" ry="12" fill="#ffdcbd" opacity="0.75"/>
+</svg>

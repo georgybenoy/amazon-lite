@@ -15,14 +15,30 @@ let items = [];
 function hydrate() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) items = JSON.parse(stored);
+    if (!stored) return;
+    const parsed = JSON.parse(stored);
+    if (Array.isArray(parsed)) {
+      items = parsed.filter(
+        (entry) =>
+          entry &&
+          entry.product &&
+          typeof entry.product.id === 'string' &&
+          typeof entry.product.price === 'number' &&
+          Number.isFinite(entry.quantity) &&
+          entry.quantity > 0
+      );
+    }
   } catch {
     items = [];
   }
 }
 
 function persist() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota or private browsing errors gracefully
+  }
 }
 
 function notify() {
@@ -54,7 +70,7 @@ export function updateQuantity(productId, qty) {
     removeFromCart(productId);
     return;
   }
-  item.quantity = qty;
+  item.quantity = Math.min(99, Math.floor(qty));
   notify();
 }
 
